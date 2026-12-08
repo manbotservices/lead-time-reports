@@ -298,19 +298,31 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
   var timers=[], running=false, reportCount=0;
   var counts={updates:0,calls:0,onTime:0};
 
+  // Real calendar dates: the demo week starts next Monday.
+  var weekStart=(function(){
+    var d=new Date();d.setHours(0,0,0,0);
+    var add=(8-d.getDay())%7; if(add===0)add=7;
+    d.setDate(d.getDate()+add); return d;
+  })();
+  var DAYNAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function dayDate(offset){var d=new Date(weekStart);d.setDate(d.getDate()+offset);return d;}
+  function fmtDay(offset){var d=dayDate(offset);return DAYNAMES[d.getDay()]+', '+MONTHS[d.getMonth()]+' '+d.getDate();}
+  function fmtShort(offset){var d=dayDate(offset);return DAYNAMES[d.getDay()].slice(0,3)+', '+MONTHS[d.getMonth()]+' '+d.getDate();}
+
   var baseJobs=[
-    {name:'Maria G.', job:'brake job', promised:'Thursday', date:'Thursday', stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:15},
-    {name:'James T.', job:'AC repair', promised:'Wednesday', date:'Wednesday', stage:'in progress', tag:'IN PROGRESS', cls:'blue', pct:45},
-    {name:'Sarah M.', job:'oil change + inspection', promised:'Tuesday', date:'Tuesday', stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:25},
-    {name:'David R.', job:'transmission rebuild', promised:'Friday', date:'Friday', stage:'in progress', tag:'IN PROGRESS', cls:'blue', pct:35},
-    {name:'Emily K.', job:'new tires + alignment', promised:'Wednesday', date:'Wednesday', stage:'waiting on parts', tag:'WAITING ON PARTS', cls:'amber', pct:30},
-    {name:'Carlos P.', job:'alternator replacement', promised:'Thursday', date:'Thursday', stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:10}
+    {name:'Maria G.', job:'brake job', due:3, stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:15},
+    {name:'James T.', job:'AC repair', due:2, stage:'in progress', tag:'IN PROGRESS', cls:'blue', pct:45},
+    {name:'Sarah M.', job:'oil change + inspection', due:1, stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:25},
+    {name:'David R.', job:'transmission rebuild', due:4, stage:'in progress', tag:'IN PROGRESS', cls:'blue', pct:35},
+    {name:'Emily K.', job:'new tires + alignment', due:2, stage:'waiting on parts', tag:'WAITING ON PARTS', cls:'amber', pct:30},
+    {name:'Carlos P.', job:'alternator replacement', due:3, stage:'in queue', tag:'IN QUEUE', cls:'grey', pct:10}
   ];
   var jobs=[];
 
   function cloneJobs(){
     jobs=baseJobs.map(function(j){
-      return {name:j.name,job:j.job,promised:j.promised,date:j.date,stage:j.stage,tag:j.tag,cls:j.cls,pct:j.pct,optedOut:false,ready:false,delayed:false};
+      return {name:j.name,job:j.job,due:j.due,promised:fmtDay(j.due),date:fmtDay(j.due),stage:j.stage,tag:j.tag,cls:j.cls,pct:j.pct,optedOut:false,ready:false,delayed:false};
     });
   }
   function later(fn,ms){timers.push(setTimeout(fn,ms));}
@@ -343,7 +355,10 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
 
   function renderJobs(){
     jobList.innerHTML='';
-    jobs.forEach(function(job,i){
+    jobs.map(function(job,i){return {job:job,i:i};})
+        .sort(function(a,b){return a.job.due-b.job.due;})
+        .forEach(function(entry){
+      var job=entry.job,i=entry.i;
       var d=document.createElement('div');d.className='jobrow';d.id='job-'+i;
       d.innerHTML='<div class="top"><div><div class="who"></div><div class="what"></div></div><span class="tag"></span></div>'+
         '<div class="progress" aria-label="Job progress"><i></i></div>';
@@ -380,7 +395,7 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
     lines.forEach(function(line){
       var li=document.createElement('li');li.textContent=line;ul.appendChild(li);
     });
-    reportsBox.prepend(d);
+    reportsBox.appendChild(d);reportsBox.scrollTop=reportsBox.scrollHeight;
   }
 
   function sendBiz(text){
@@ -453,7 +468,7 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
   }
   function delayEvent(){
     var i=3,job=jobs[i];
-    job.delayed=true;job.date='Monday';
+    job.delayed=true;job.due=7;job.date=fmtDay(7);
     setJob(i,'waiting on parts','WAITING ON PARTS','amber',55);
     renderJobs();
     if(document.getElementById('delayHeadsUp').checked){
@@ -469,11 +484,11 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
           },1100);
         },1800);
       }
-      setStatus('Parts delay on David’s transmission rebuild — heads-up sent with the new Monday date before he had to call.');
-      showToast('🛡️ Delay heads-up sent to David R. — new date Monday, no angry call.');
+      setStatus('Parts delay on David’s transmission rebuild — heads-up sent with the new '+fmtDay(7)+' date before he had to call.');
+      showToast('🛡️ Delay heads-up sent to David R. — new date '+fmtDay(7)+', no angry call.');
     }else{
       setStatus('Parts delay on David’s transmission rebuild — heads-up is OFF, so David has heard nothing. Watch what happens Friday.');
-      showToast('⚠ David’s job slipped to Monday, but no heads-up was sent.');
+      showToast('⚠ David’s job slipped to '+fmtDay(7)+', but no heads-up was sent.');
     }
   }
   function angryCall(){
@@ -517,41 +532,41 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
     setStatus('ManBot is keeping six customers posted while your morning reports land on the right.');
 
     later(function(){
-      dayBadge('Monday','Monday — jobs moving, customers posted');
-      addReport('Monday morning',[
+      dayBadge(fmtDay(0),'Monday — jobs moving, customers posted');
+      addReport(fmtDay(0)+' morning',[
         'Due next: Sarah M. Tuesday; James T. and Emily K. Wednesday.',
         'At risk: Emily K. — tires still in transit.',
         'Waiting on parts: Emily K.',
         'Ready for pickup: none yet.'
       ]);
-      dailyDigest('Monday',[0,1,2,3,4,5]);
+      dailyDigest(fmtShort(0),[0,1,2,3,4,5]);
     },300);
     later(function(){stageUpdate(2,'in progress','IN PROGRESS','blue',65);},2100);
     later(function(){stageUpdate(0,'in progress','IN PROGRESS','blue',45);},3900);
 
     later(function(){
-      dayBadge('Tuesday','Tuesday — Sarah due today');
-      addReport('Tuesday morning',[
+      dayBadge(fmtDay(1),'Tuesday — Sarah due today');
+      addReport(fmtDay(1)+' morning',[
         'Due today: Sarah M. — oil change + inspection.',
         'At risk: Emily K. — parts expected today.',
         'Waiting on parts: Emily K.',
         'Ready for pickup: none yet.'
       ]);
-      dailyDigest('Tuesday',[0,1,2,3,4,5]);
+      dailyDigest(fmtShort(1),[0,1,2,3,4,5]);
     },5700);
     later(function(){readyJob(2,true,false);},7500);
     later(function(){stageUpdate(1,'in progress','IN PROGRESS','blue',75,'James updated automatically: AC repair is in progress and on track for Wednesday.');},9300);
     later(function(){stageUpdate(4,'in progress','IN PROGRESS','blue',65,'Emily’s tires arrived — ManBot told her the job is in progress and on track for Wednesday.');},11100);
 
     later(function(){
-      dayBadge('Wednesday','Wednesday — two jobs due, one delay brewing');
-      addReport('Wednesday morning',[
+      dayBadge(fmtDay(2),'Wednesday — two jobs due, one delay brewing');
+      addReport(fmtDay(2)+' morning',[
         'Due today: James T. and Emily K.',
         'At risk: David R. — transmission part may miss Friday.',
         'Waiting on parts: David R. part check pending.',
         'Ready for pickup: Sarah M.'
       ]);
-      dailyDigest('Wednesday',[0,1,3,4,5]);
+      dailyDigest(fmtShort(2),[0,1,3,4,5]);
     },12900);
     later(function(){readyJob(1,true,false);},14700);
     later(function(){readyJob(4,true,false);},16500);
@@ -559,27 +574,27 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
     later(delayEvent,20100);
 
     later(function(){
-      dayBadge('Thursday','Thursday — Maria and Carlos due');
-      addReport('Thursday morning',[
+      dayBadge(fmtDay(3),'Thursday — Maria and Carlos due');
+      addReport(fmtDay(3)+' morning',[
         'Due today: Maria G. and Carlos P.',
-        'At risk: David R. — delayed to Monday.',
+        'At risk: David R. — delayed to '+fmtDay(7)+'.',
         'Waiting on parts: David R.',
         'Ready for pickup: Sarah M., James T., Emily K.'
       ]);
-      dailyDigest('Thursday',[0,3,5]);
+      dailyDigest(fmtShort(3),[0,3,5]);
     },22500);
     later(function(){readyJob(0,true,true);},24300);
     later(function(){readyJob(5,true,false);},26700);
 
     later(function(){
-      dayBadge('Friday','Friday — David was promised today');
-      addReport('Friday morning',[
-        'Due today: none — David R. moved to Monday.',
+      dayBadge(fmtDay(4),'Friday — David was promised today');
+      addReport(fmtDay(4)+' morning',[
+        'Due today: none — David R. moved to '+fmtDay(7)+'.',
         'At risk: David R. if the part slips again.',
         'Waiting on parts: David R.',
         'Ready for pickup: five jobs complete this week.'
       ]);
-      dailyDigest('Friday',[3]);
+      dailyDigest(fmtShort(4),[3]);
     },28500);
     later(function(){
       if(document.getElementById('delayHeadsUp').checked){
@@ -590,14 +605,14 @@ footer{background:var(--navy-deep);border-top:4px solid var(--red)}
     },30300);
 
     later(function(){
-      dayBadge('Monday','Monday — David’s new ready date');
-      addReport('Monday morning',[
+      dayBadge(fmtDay(7),'Monday — David’s new ready date');
+      addReport(fmtDay(7)+' morning',[
         'Due today: David R. — transmission rebuild.',
         'At risk: none.',
         'Waiting on parts: none.',
         'Ready for pickup: five jobs already complete.'
       ]);
-      dailyDigest('Monday',[3]);
+      dailyDigest(fmtShort(7),[3]);
     },32700);
     later(function(){
       if(!document.getElementById('delayHeadsUp').checked){
